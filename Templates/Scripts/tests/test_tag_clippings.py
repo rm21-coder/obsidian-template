@@ -337,6 +337,13 @@ def test_entity_aliases_extend_from_the_environment(monkeypatch):
     assert tag_glosses.entity_supported("Vendors/Workday", text)
 
 
+def test_ms_and_bing_count_as_microsoft():
+    import tag_glosses
+    assert tag_glosses.entity_supported("Vendors/Microsoft", "decide whether to lock in with ms")
+    assert tag_glosses.entity_supported("Vendors/Microsoft", "make the bing handoff part of the baa")
+    assert not tag_glosses.entity_supported("Vendors/Microsoft", "open evidence, ad-free and at no cost")
+
+
 def test_vendor_leaf_fallback_matches_at_a_word_start_only():
     import tag_glosses
     assert tag_glosses.entity_supported("Vendors/Dell", "dell servers arrived")
