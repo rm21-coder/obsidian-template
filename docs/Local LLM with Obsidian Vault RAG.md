@@ -296,6 +296,7 @@ Read by `obsidian-rag-sync.py` itself. `OPEN_WEBUI_API_KEY` comes from the OS ke
 | `OBSIDIAN_COLLECTION_ID` | Knowledge collection UUID — find in the URL when inside the Knowledge collection |
 | `OBSIDIAN_VAULT` | Vault root (default: `~/Obsidian`) |
 | `OPEN_WEBUI_URL` | Base URL (default: `http://localhost:3000`) |
+| `OLLAMA_URL` | Ollama base URL for the pre-flight check (default: `http://localhost:11434`; empty disables it). If Ollama is not answering, the sync launches Ollama.app once on macOS, waits up to 30 s, and otherwise exits 1 with one error instead of a failure per note. `--dry-run` skips the check |
 
 ## Related
 

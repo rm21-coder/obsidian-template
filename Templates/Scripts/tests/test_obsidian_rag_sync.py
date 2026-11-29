@@ -48,6 +48,7 @@ def rag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scripts_dir: Path):
     monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
     monkeypatch.setenv("OBSIDIAN_VAULT", str(vault))
     monkeypatch.setenv("OPEN_WEBUI_URL", "http://webui.invalid")
+    monkeypatch.setenv("OLLAMA_URL", "")  # never probe the real Ollama
     monkeypatch.setenv("OBSIDIAN_COLLECTION_ID", "test-collection")
 
     # Never touch the real Keychain: secret_store is imported by the module
@@ -409,3 +410,33 @@ def test_an_oversize_note_is_excluded_not_uploaded(rag, caplog):
     assert excluded == {"Notes/huge.md": rag.OVERSIZE_MARKER}
     assert "Notes/huge.md is over the" in caplog.text
     assert "-byte note read cap; excluding from index" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Embedding backend pre-flight: a dead Ollama must stop the run with ONE clear
+# error, not 25 per-file "Cannot connect" failures.
+# ---------------------------------------------------------------------------
+
+def test_preflight_disabled_when_url_empty(rag, monkeypatch):
+    monkeypatch.setattr(rag, "OLLAMA_URL", "")
+    monkeypatch.setattr(rag.requests, "get", lambda *a, **k: pytest.fail("probed"))
+    assert rag.ensure_embedding_backend() is True
+
+
+def test_preflight_passes_when_ollama_answers(rag, monkeypatch):
+    monkeypatch.setattr(rag, "OLLAMA_URL", "http://ollama.invalid")
+    monkeypatch.setattr(rag.requests, "get", lambda *a, **k: FakeResponse(200))
+    assert rag.ensure_embedding_backend() is True
+
+
+def test_preflight_fails_with_clear_message_when_down(rag, monkeypatch, caplog):
+    monkeypatch.setattr(rag, "OLLAMA_URL", "http://ollama.invalid")
+    monkeypatch.setattr(rag, "OLLAMA_START_WAIT_S", 0)
+
+    def boom(*a, **k):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(rag.requests, "get", boom)
+    monkeypatch.setattr(rag.sys, "platform", "linux")  # no launch attempt
+    assert rag.ensure_embedding_backend() is False
+    assert "Ollama is not running at http://ollama.invalid" in caplog.text

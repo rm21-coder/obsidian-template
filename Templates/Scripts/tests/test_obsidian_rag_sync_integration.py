@@ -187,6 +187,7 @@ def sync(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scripts_dir: Path):
     monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
     monkeypatch.setenv("OBSIDIAN_VAULT", str(vault))
     monkeypatch.setenv("OPEN_WEBUI_URL", "http://webui.invalid")
+    monkeypatch.setenv("OLLAMA_URL", "")  # never probe the real Ollama
     monkeypatch.setenv("OBSIDIAN_COLLECTION_ID", "test-collection")
 
     import secret_store

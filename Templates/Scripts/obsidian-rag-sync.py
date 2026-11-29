@@ -825,6 +825,44 @@ def write_run_report(start_time: datetime, summary: dict, dry_run: bool) -> Path
         return None
 
 
+# ----- embedding backend pre-flight -----
+
+# Open WebUI embeds through Ollama. When Ollama is down every /file/add fails
+# with a 400 "Cannot connect to host.docker.internal:11434", one line per note,
+# and the run looks like a pile of per-file errors (11/28-29 2026: an Ollama
+# self-update restart left it dead for two nights). Check it once, up front.
+# OLLAMA_URL="" disables the check (embeddings served from elsewhere).
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_START_WAIT_S = 30
+
+
+def _ollama_up() -> bool:
+    try:
+        # A fresh get, not `session`: no Open WebUI bearer token to Ollama.
+        return requests.get(f"{OLLAMA_URL}/api/version", timeout=5).ok
+    except requests.RequestException:
+        return False
+
+
+def ensure_embedding_backend() -> bool:
+    """True when Ollama answers, starting the macOS app once if it does not."""
+    if not OLLAMA_URL or _ollama_up():
+        return True
+    if sys.platform == "darwin" and shutil.which("open"):
+        log.warning("Ollama is not answering at %s; launching Ollama.app", OLLAMA_URL)
+        import subprocess  # noqa: PLC0415
+        subprocess.run(["open", "-a", "Ollama"], check=False, timeout=30)  # nosec B603 B607
+        deadline = time.monotonic() + OLLAMA_START_WAIT_S
+        while time.monotonic() < deadline:
+            time.sleep(2)
+            if _ollama_up():
+                log.info("Ollama is up")
+                return True
+    log.error("Ollama is not running at %s; Open WebUI cannot embed. "
+              "Start it and re-run. No files were touched.", OLLAMA_URL)
+    return False
+
+
 # ----- main -----
 
 def main() -> int:
@@ -855,6 +893,9 @@ def main() -> int:
     session.headers.update({"Authorization": f"Bearer {WEBUI_API_KEY}"})
 
     log.info(f"vault={VAULT_PATH} webui={WEBUI_URL} collection={COLLECTION_ID}")
+
+    if not args.dry_run and not ensure_embedding_backend():
+        return 1
 
     # Per-run summary accumulator (consumed by write_run_report at every
     # completion path after this point — success, errors, safeguard abort,
