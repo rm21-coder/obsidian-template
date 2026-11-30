@@ -39,7 +39,7 @@ list: `--fix-malformed` and `--fix-links`. Both are described under
 
 ## Configure it first
 
-The lint has no opinion of its own about what your vault should look like. Three
+The lint has no opinion of its own about what your vault should look like. Four
 places tell it:
 
 1. **`Knowledge/Tag Taxonomy.md`** — the canonical tag allowlist, the same file
@@ -50,6 +50,12 @@ places tell it:
    Only *missing* keys are reported; extra keys are fine.
 3. **`EXPECTED_DRIFT`** in `vault_lint.py` — vault/repo differences you intend
    to keep (see below).
+4. **`STRUCTURAL_TAGS`** in `vault_lint.py` — tags your own pages depend on as
+   markers rather than topics, such as a Bases view filtering on
+   `file.hasTag("syntheses")`. They stay off the taxonomy, so the tagger never
+   applies them as topics, and the lint lists them as accepted instead of as
+   strays. Empty by default. The installed scripts themselves write no
+   structural tags: generated pages and `add-frontmatter.py` write `tags: []`.
 
 ## What it deliberately does not flag
 

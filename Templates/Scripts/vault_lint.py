@@ -162,6 +162,12 @@ VAULT_ONLY_OK = {
 # install usually needs no entries here at all.
 EXPECTED_DRIFT: dict = {}
 
+# Tags your own pages depend on as structural markers rather than topics -- a
+# Bases view filtering on file.hasTag("x"), say. They stay off Tag Taxonomy.md
+# (the tagger would otherwise apply them as topics) and are reported as
+# accepted, never as strays. Lowercase. Example: {"syntheses"}.
+STRUCTURAL_TAGS: set = set()
+
 # Repo scripts that intentionally have no vault counterpart.
 REPO_ONLY_OK = {
     "seed_demo_content.py",       # seeds this template's demo dataset
@@ -540,7 +546,9 @@ def check_taxonomy(notes, allow):
         if fm:
             used.update(tags)
 
-    off = {t: c for t, c in used.items() if t not in allow}
+    structural = {t: c for t, c in used.items()
+                  if t not in allow and t.lower() in STRUCTURAL_TAGS}
+    off = {t: c for t, c in used.items() if t not in allow and t not in structural}
     fixable, promote, stray = {}, {}, {}
     for tag, count in off.items():
         new, reason = canonicalize(tag, allow)
@@ -564,6 +572,7 @@ def check_taxonomy(notes, allow):
         "auto_fixable": fixable,
         "promotion_candidates": promote,
         "strays": stray,
+        "structural": structural,
         "unused_allowlist": sorted(set(allow) - set(used)),
         "convention_breaks": breaks,
     }
@@ -1172,6 +1181,9 @@ def report(results, verbose):
                 print("  promotion candidates — real topics, 3+ uses, not in allowlist:")
                 for t, c in sorted(r["promotion_candidates"].items(), key=lambda kv: -kv[1]):
                     print("      {:4d}  {}".format(c, t))
+            if r.get("structural"):
+                print("  structural (STRUCTURAL_TAGS, accepted): {}".format(", ".join(
+                    "{} ({})".format(t, c) for t, c in sorted(r["structural"].items()))))
             if r["strays"]:
                 findings += len(r["strays"])
                 print("  strays — scaffolding or one-offs, likely delete:")

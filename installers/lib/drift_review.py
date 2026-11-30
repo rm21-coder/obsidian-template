@@ -528,8 +528,7 @@ def write_report(path: Path, meta: dict, findings: list[dict], summary: str) -> 
 NOTE_HEADER = """\
 ---
 classification: internal-use-only
-tags:
-  - drift-review
+tags: []
 ---
 # Drift Review
 

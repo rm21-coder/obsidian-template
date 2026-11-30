@@ -7,12 +7,12 @@ to improve RAG retrieval by giving the embedder a title anchor for files
 that otherwise have only sparse content.
 
 Strategy by folder:
-  Actions/      title + tags: [actions]
-  Groups/       title + tags: [groups]
-  Topics/       title + description + tags: [topics]
-  Creations/    title + tags: [creations]
-  Knowledge/    title + tags: [knowledge]
-  Z_archive/    title + tags: [archive]
+  Topics/       title + description
+  everything    title, and an empty tags list
+
+No folder-mirror tags (actions, groups, topics, ...): the folder already says
+that, and a tag that restates it is noise the vault lint reports as a stray.
+Tags are topical, and the semantic tagger owns them.
 
 Files that ALREADY have frontmatter (start with ---) are skipped — never
 modified. Backups of every modified file are written outside the vault to
@@ -34,15 +34,15 @@ from pathlib import Path
 
 # Folder → frontmatter generation rules
 FOLDER_RULES: dict[str, dict] = {
-    "Actions": {"tags": ["actions"], "description": None},
-    "Groups": {"tags": ["groups"], "description": None},
+    "Actions": {"tags": [], "description": None},
+    "Groups": {"tags": [], "description": None},
     "Topics": {
-        "tags": ["topics"],
+        "tags": [],
         "description": "Topic aggregator: notes tagged with #{title}",
     },
-    "Creations": {"tags": ["creations"], "description": None},
-    "Knowledge": {"tags": ["knowledge"], "description": None},
-    "Z_archive": {"tags": ["archive"], "description": None},
+    "Creations": {"tags": [], "description": None},
+    "Knowledge": {"tags": [], "description": None},
+    "Z_archive": {"tags": [], "description": None},
 }
 
 BACKUP_ROOT = Path.home() / ".local" / "share" / "obsidian-rag-sync" / "frontmatter-backup"
@@ -67,9 +67,11 @@ def make_frontmatter(title: str, tags: list[str], description: str | None) -> st
     lines.append(f"title: {yaml_escape(title)}")
     if description:
         lines.append(f"description: {yaml_escape(description)}")
-    lines.append("tags:")
-    for tag in tags:
-        lines.append(f"  - {tag}")
+    if tags:
+        lines.append("tags:")
+        lines.extend(f"  - {tag}" for tag in tags)
+    else:
+        lines.append("tags: []")
     lines.append("---")
     return "\n".join(lines) + "\n"
 

@@ -348,8 +348,7 @@ def render_flagged(flagged: list) -> list:
 NOTE_HEADER = (
     "---\n"
     "classification: confidential\n"
-    "tags:\n"
-    "  - actions\n"
+    "tags: []\n"
     "---\n"
     "# Email Tasks\n\n"
     "Written by `email_tasks.py`: requests found in your mail, one task each. "
