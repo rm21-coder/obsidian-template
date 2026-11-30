@@ -1706,6 +1706,24 @@ def read_note_type(path: 'Path') -> tuple[str | None, str | None]:
     return mtype, group
 
 
+def apply_taught_type(mtype: str, group_stem: 'str | None',
+                      taught: dict) -> 'tuple[str, str | None]':
+    """Apply a learned type rule to the computed (type, group).
+
+    The rule outranks the computed TYPE. Its group applies when it names
+    one. A rule that says Group but names no group (the user changed
+    `type:` without adding the `group:` link) must not erase a group the
+    classifier matched on this run: that produced Group notes belonging
+    to no group (2026-11-10 1300, University IT operations and planning
+    council). Any other taught type carries no group.
+    """
+    new_type = taught['type']
+    group = taught.get('group') or None
+    if group is None and new_type == 'Group':
+        group = group_stem
+    return new_type, group
+
+
 def harvest_type_corrections(seen_state: dict, learned: dict,
                              counters: 'Counter') -> None:
     """Adopt a hand-corrected `type:` for the subject that carries it.
@@ -2460,8 +2478,8 @@ def process_handoff(record: 'hs.HandoffRecord', source: 'hs.HandoffSource',
             if taught and taught.get('type') in MEETING_TYPES:
                 if taught['type'] != mtype:
                     counters['type-from-learned'] += 1
-                mtype = taught['type']
-                group_stem = taught.get('group') or None
+                mtype, group_stem = apply_taught_type(
+                    mtype, group_stem, taught)
             if mtype == 'Group' and group_stem:
                 counters['group-matched'] += 1
 

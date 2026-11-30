@@ -594,3 +594,26 @@ class TestFlaggedNoteRendering:
             meeting("Budget Review"), "Ad-hoc", None, [], "2026-09-03T09:00")
         assert "tags: []" in out
         assert "needs-attendees" not in out
+
+
+class TestApplyTaughtType:
+    """A learned type must not erase a group the classifier matched."""
+
+    def test_group_rule_without_group_keeps_the_computed_match(self) -> None:
+        taught = {"type": "Group", "group": None}
+        assert mp.apply_taught_type("Group", "Council", taught) == (
+            "Group", "Council")
+
+    def test_group_rule_with_group_wins(self) -> None:
+        taught = {"type": "Group", "group": "Steering"}
+        assert mp.apply_taught_type("Group", "Council", taught) == (
+            "Group", "Steering")
+
+    def test_group_rule_without_group_and_no_match_stays_groupless(self) -> None:
+        taught = {"type": "Group", "group": None}
+        assert mp.apply_taught_type("Ad-hoc", None, taught) == ("Group", None)
+
+    def test_non_group_rule_carries_no_group(self) -> None:
+        taught = {"type": "Individual", "group": None}
+        assert mp.apply_taught_type("Group", "Council", taught) == (
+            "Individual", None)
