@@ -440,3 +440,47 @@ def test_preflight_fails_with_clear_message_when_down(rag, monkeypatch, caplog):
     monkeypatch.setattr(rag.sys, "platform", "linux")  # no launch attempt
     assert rag.ensure_embedding_backend() is False
     assert "Ollama is not running at http://ollama.invalid" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# A run that dies before it starts must still leave a FAIL report, or the last
+# PASS stays newest in Creations/ and reads as current (12/9: Key Vault refused
+# the connection off VPN at 03:15).
+# ---------------------------------------------------------------------------
+
+class TestStartupFailureReport:
+    def _reports(self, rag):
+        return sorted((rag.VAULT_PATH / "Creations").glob("RAG-Sync-*.md"))
+
+    def test_missing_api_key_leaves_a_fail_report(self, rag, monkeypatch) -> None:
+        monkeypatch.setattr(rag, "WEBUI_API_KEY", "")
+        monkeypatch.setattr(sys, "argv", ["obsidian-rag-sync.py"])
+        assert rag.main() == 1
+        reports = self._reports(rag)
+        assert len(reports) == 1
+        text = reports[0].read_text(encoding="utf-8")
+        assert "sync_status: FAIL" in text
+        assert "## Startup failure" in text
+        assert "OPEN_WEBUI_API_KEY is not available" in text
+        assert "The sync did not start" in text
+        assert "## Scan" not in text  # no zero counts posing as a scan
+
+    def test_dry_run_leaves_no_report(self, rag, monkeypatch) -> None:
+        monkeypatch.setattr(rag, "WEBUI_API_KEY", "")
+        monkeypatch.setattr(sys, "argv", ["obsidian-rag-sync.py", "--dry-run"])
+        assert rag.main() == 1
+        assert self._reports(rag) == []
+
+    def test_missing_collection_id_leaves_a_fail_report(self, rag, monkeypatch) -> None:
+        monkeypatch.setattr(rag, "COLLECTION_ID", "")
+        monkeypatch.setattr(sys, "argv", ["obsidian-rag-sync.py"])
+        assert rag.main() == 1
+        text = self._reports(rag)[0].read_text(encoding="utf-8")
+        assert "OBSIDIAN_COLLECTION_ID env var not set" in text
+
+    def test_embedding_backend_failure_leaves_a_fail_report(self, rag, monkeypatch) -> None:
+        monkeypatch.setattr(rag, "ensure_embedding_backend", lambda: False)
+        monkeypatch.setattr(sys, "argv", ["obsidian-rag-sync.py"])
+        assert rag.main() == 1
+        text = self._reports(rag)[0].read_text(encoding="utf-8")
+        assert "embedding backend (Ollama) pre-flight failed" in text

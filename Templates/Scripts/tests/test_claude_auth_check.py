@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -224,6 +225,17 @@ class TestSignInReminder:
         msg = online.signin_reminder(self._marker(since.isoformat()), self.MON)
         assert msg.startswith("Claude sign-in is %d days old" % online.REMIND_DAYS)
         assert "--signed-in" in msg
+
+    def test_the_fix_is_a_full_path_command(self, online) -> None:
+        """The pasted command must work from any directory: absolute
+        interpreter and script, not a bare `python3 claude_auth_check.py`."""
+        since = self.MON - __import__("datetime").timedelta(days=online.REMIND_DAYS)
+        msg = online.signin_reminder(self._marker(since.isoformat()), self.MON)
+        cmd = online.signed_in_command()
+        assert "`%s`" % cmd in msg
+        interp, script, flag = cmd.split(" ")
+        assert os.path.isabs(interp) and os.path.isabs(script)
+        assert script.endswith("claude_auth_check.py") and flag == "--signed-in"
 
     def test_friday_warns_when_the_threshold_falls_on_the_weekend(self, online) -> None:
         """Both expiries so far landed between Friday and Monday."""

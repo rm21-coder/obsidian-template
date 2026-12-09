@@ -184,6 +184,14 @@ def _days_until_attended(today):
     return {4: 3, 5: 2}.get(today.weekday(), 0)
 
 
+def signed_in_command():
+    """The full command that records a fresh sign-in: absolute interpreter and
+    script paths, so it pastes into any shell from any directory. Computed from
+    where this copy actually lives, never from a hard-coded home folder."""
+    return "%s %s --signed-in" % (sys.executable or "python3",
+                                  Path(__file__).resolve())
+
+
 def signin_reminder(marker=None, today=None):
     """A one-line reminder when a sign-in is due, else None.
 
@@ -202,8 +210,8 @@ def signin_reminder(marker=None, today=None):
         return None
     return ("Claude sign-in is %d days old (signed in %s); it has expired "
             "after 28-35 days. Run `claude`, sign in with /login, then "
-            "`python3 claude_auth_check.py --signed-in`."
-            % (age, since.isoformat()))
+            "`%s`."
+            % (age, since.isoformat(), signed_in_command()))
 
 
 def notify(message, title="Claude sign-in needed"):
@@ -291,7 +299,7 @@ def main():
             log("sign-in recorded as %s." % recorded.isoformat())
         elif signed_in_date(read_marker()) is None:
             log("no sign-in date is recorded, so no reminder can be given; after "
-                "your next /login run this with --signed-in.")
+                "your next /login run `%s`." % signed_in_command())
         reminder = signin_reminder()
         if reminder:
             notify(reminder, title="Claude sign-in due soon")

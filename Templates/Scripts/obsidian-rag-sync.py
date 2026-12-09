@@ -76,7 +76,10 @@ RUN REPORTS
 ------------------------------------------------------------
 Each run writes a human-readable status report into the vault at
 Creations/RAG-Sync-YYYY-MM-DD_HHMMSS.md — scan counts, the new/modified/
-deleted/deindexed diff, warnings, and any failures. Report filenames use
+deleted/deindexed diff, warnings, and any failures. A run that dies before
+it starts (no API key, Key Vault unreachable off VPN, embedding backend down)
+still writes a FAIL report with a "Startup failure" section, so the last
+PASS never stays newest. Report filenames use
 REPORT_FILENAME_PREFIX, which is also in EXCLUDE_FILENAME_PREFIXES so a
 report never gets indexed back into its own collection on the next run.
 A report carries `classification:` -- the highest tier among the paths it
@@ -678,6 +681,7 @@ def write_run_report(start_time: datetime, summary: dict, dry_run: bool) -> Path
 
         errors = summary.get("errors", 0)
         safeguard_blocked = summary.get("safeguard_blocked", False)
+        startup_failure = summary.get("startup_failure")
         if safeguard_blocked:
             status = "ABORT"
         elif errors > 0:
@@ -714,90 +718,99 @@ def write_run_report(start_time: datetime, summary: dict, dry_run: bool) -> Path
         lines.append(f"**Status:** {status}{suffix}")
         lines.append(f"**Duration:** {duration:.1f}s")
         lines.append("")
-        lines.append("## Scan")
-        lines.append(f"- Total markdown files: {summary.get('total_files', 0)}")
-        lines.append(f"- Indexable: {summary.get('indexable', 0)}")
-        lines.append(f"- Below threshold: {summary.get('below_threshold', 0)}")
-        lines.append(f"- Excluded by classification: {summary.get('excluded_by_classification', 0)}")
-        lines.append("")
-        lines.append("## Diff")
-        lines.append(f"- New: {summary.get('new_count', 0)}")
-        lines.append(f"- Modified: {summary.get('modified_count', 0)}")
-        lines.append(f"- Deleted (filesystem): {summary.get('deleted_fs_count', 0)}")
-        lines.append(f"- Deindexed (classification): {summary.get('deindexed_by_class_count', 0)}")
-        lines.append(f"- Unchanged: {summary.get('unchanged_count', 0)}")
-        lines.append(f"- Quarantined (skipped): {summary.get('quarantined_skip_count', 0)}")
-        lines.append("")
-
-        if summary.get("warnings"):
-            lines.append("## Warnings")
-            for w in summary["warnings"]:
-                lines.append(f"- {w}")
+        if startup_failure:
+            lines.append("## Startup failure")
+            lines.append(f"- {startup_failure}")
             lines.append("")
-
-        if safeguard_blocked:
-            lines.append("## Safeguard Block")
-            for b in summary.get("blockers", []):
-                lines.append(f"- {b}")
-            lines.append("")
-            lines.append("_No files were mutated this run._")
-            lines.append("")
-        elif dry_run:
-            lines.append("## Operations (would-be)")
-            lines.append("### Would Add")
-            lines.append(_fmt_list(summary.get("new_dry_run", [])))
-            lines.append("")
-            lines.append("### Would Update")
-            lines.append(_fmt_list(summary.get("modified_dry_run", [])))
-            lines.append("")
-            lines.append("### Would Delete (filesystem)")
-            lines.append(_fmt_list(summary.get("deleted_fs_dry_run", [])))
-            lines.append("")
-            lines.append("### Would Deindex (classification)")
-            lines.append(_fmt_list(summary.get("deindexed_by_class_dry_run", [])))
-            lines.append("")
-            lines.append("### Quarantined (would skip)")
-            lines.append(_fmt_list(summary.get("quarantined_skip_dry_run", [])))
+            lines.append("_The sync did not start: nothing was scanned, added, "
+                         "updated or deleted. The previous passing report is "
+                         "no longer current._")
             lines.append("")
         else:
-            lines.append("## Operations")
-            lines.append("### Added")
-            lines.append(_fmt_list(summary.get("added_paths", [])))
+            lines.append("## Scan")
+            lines.append(f"- Total markdown files: {summary.get('total_files', 0)}")
+            lines.append(f"- Indexable: {summary.get('indexable', 0)}")
+            lines.append(f"- Below threshold: {summary.get('below_threshold', 0)}")
+            lines.append(f"- Excluded by classification: {summary.get('excluded_by_classification', 0)}")
             lines.append("")
-            lines.append("### Updated")
-            lines.append(_fmt_list(summary.get("updated_paths", [])))
+            lines.append("## Diff")
+            lines.append(f"- New: {summary.get('new_count', 0)}")
+            lines.append(f"- Modified: {summary.get('modified_count', 0)}")
+            lines.append(f"- Deleted (filesystem): {summary.get('deleted_fs_count', 0)}")
+            lines.append(f"- Deindexed (classification): {summary.get('deindexed_by_class_count', 0)}")
+            lines.append(f"- Unchanged: {summary.get('unchanged_count', 0)}")
+            lines.append(f"- Quarantined (skipped): {summary.get('quarantined_skip_count', 0)}")
             lines.append("")
-            lines.append("### Deleted (filesystem)")
-            lines.append(_fmt_list(summary.get("deleted_fs_paths", [])))
-            lines.append("")
-            lines.append("### Deindexed (classification)")
-            lines.append(_fmt_list(summary.get("deindexed_by_class_paths", [])))
-            lines.append("")
-            if summary.get("purge_retried_paths"):
-                lines.append("### Pending purges completed")
-                lines.append(_fmt_list(summary["purge_retried_paths"]))
+
+            if summary.get("warnings"):
+                lines.append("## Warnings")
+                for w in summary["warnings"]:
+                    lines.append(f"- {w}")
                 lines.append("")
 
-        if (summary.get("update_failures") or summary.get("add_failures")
-                or summary.get("purge_failures")):
-            lines.append("## Failures")
-            if summary.get("purge_failures"):
-                lines.append("### Purge failures (still in the index, retried next run)")
-                lines.append(_fmt_error_list(summary["purge_failures"]))
+            if safeguard_blocked:
+                lines.append("## Safeguard Block")
+                for b in summary.get("blockers", []):
+                    lines.append(f"- {b}")
                 lines.append("")
-            if summary.get("update_failures"):
-                lines.append("### Update failures")
-                lines.append(_fmt_error_list(summary["update_failures"]))
+                lines.append("_No files were mutated this run._")
                 lines.append("")
-            if summary.get("add_failures"):
-                lines.append("### Add failures")
-                lines.append(_fmt_error_list(summary["add_failures"]))
+            elif dry_run:
+                lines.append("## Operations (would-be)")
+                lines.append("### Would Add")
+                lines.append(_fmt_list(summary.get("new_dry_run", [])))
                 lines.append("")
+                lines.append("### Would Update")
+                lines.append(_fmt_list(summary.get("modified_dry_run", [])))
+                lines.append("")
+                lines.append("### Would Delete (filesystem)")
+                lines.append(_fmt_list(summary.get("deleted_fs_dry_run", [])))
+                lines.append("")
+                lines.append("### Would Deindex (classification)")
+                lines.append(_fmt_list(summary.get("deindexed_by_class_dry_run", [])))
+                lines.append("")
+                lines.append("### Quarantined (would skip)")
+                lines.append(_fmt_list(summary.get("quarantined_skip_dry_run", [])))
+                lines.append("")
+            else:
+                lines.append("## Operations")
+                lines.append("### Added")
+                lines.append(_fmt_list(summary.get("added_paths", [])))
+                lines.append("")
+                lines.append("### Updated")
+                lines.append(_fmt_list(summary.get("updated_paths", [])))
+                lines.append("")
+                lines.append("### Deleted (filesystem)")
+                lines.append(_fmt_list(summary.get("deleted_fs_paths", [])))
+                lines.append("")
+                lines.append("### Deindexed (classification)")
+                lines.append(_fmt_list(summary.get("deindexed_by_class_paths", [])))
+                lines.append("")
+                if summary.get("purge_retried_paths"):
+                    lines.append("### Pending purges completed")
+                    lines.append(_fmt_list(summary["purge_retried_paths"]))
+                    lines.append("")
 
-        if summary.get("new_quarantine_entries"):
-            lines.append("## Newly Quarantined This Run")
-            lines.append(_fmt_list(summary["new_quarantine_entries"]))
-            lines.append("")
+            if (summary.get("update_failures") or summary.get("add_failures")
+                    or summary.get("purge_failures")):
+                lines.append("## Failures")
+                if summary.get("purge_failures"):
+                    lines.append("### Purge failures (still in the index, retried next run)")
+                    lines.append(_fmt_error_list(summary["purge_failures"]))
+                    lines.append("")
+                if summary.get("update_failures"):
+                    lines.append("### Update failures")
+                    lines.append(_fmt_error_list(summary["update_failures"]))
+                    lines.append("")
+                if summary.get("add_failures"):
+                    lines.append("### Add failures")
+                    lines.append(_fmt_error_list(summary["add_failures"]))
+                    lines.append("")
+
+            if summary.get("new_quarantine_entries"):
+                lines.append("## Newly Quarantined This Run")
+                lines.append(_fmt_list(summary["new_quarantine_entries"]))
+                lines.append("")
 
         lines.append("## Metadata")
         if summary.get("reset_quarantine"):
@@ -823,6 +836,23 @@ def write_run_report(start_time: datetime, summary: dict, dry_run: bool) -> Path
     except Exception as exc:
         log.warning(f"could not write run report: {exc}")
         return None
+
+
+def write_startup_failure_report(reason: str, dry_run: bool = False) -> Path | None:
+    """Leave a FAIL report when the sync dies before it starts (no API key,
+    Key Vault unreachable off VPN, embedding backend down).
+
+    Without it the newest report in Creations/ is the last PASS, which reads
+    as current while the nightly job has actually been failing (12/9: Key
+    Vault refused the connection at 03:15 and yesterday's PASS stayed on top).
+    Never for a dry run, which is not the scheduled job. Never raises."""
+    if dry_run:
+        return None
+    return write_run_report(
+        datetime.now(),
+        {"errors": 1, "startup_failure": reason},
+        dry_run=False,
+    )
 
 
 # ----- embedding backend pre-flight -----
@@ -882,9 +912,13 @@ def main() -> int:
         except ImportError:
             hint = "store it with: python3 secret_store.py set OPEN_WEBUI_API_KEY"
         log.error("OPEN_WEBUI_API_KEY is not available; %s", hint)
+        write_startup_failure_report(
+            "OPEN_WEBUI_API_KEY is not available; %s" % hint, args.dry_run)
         return 1
     if not COLLECTION_ID:
         log.error("OBSIDIAN_COLLECTION_ID env var not set")
+        write_startup_failure_report(
+            "OBSIDIAN_COLLECTION_ID env var not set", args.dry_run)
         return 1
     if not VAULT_PATH.is_dir():
         log.error(f"vault not found: {VAULT_PATH}")
@@ -895,6 +929,9 @@ def main() -> int:
     log.info(f"vault={VAULT_PATH} webui={WEBUI_URL} collection={COLLECTION_ID}")
 
     if not args.dry_run and not ensure_embedding_backend():
+        write_startup_failure_report(
+            "the embedding backend (Ollama) pre-flight failed; the log "
+            "line above it says why", args.dry_run)
         return 1
 
     # Per-run summary accumulator (consumed by write_run_report at every

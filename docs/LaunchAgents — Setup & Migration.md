@@ -226,6 +226,8 @@ launchctl list | grep obsidian-rag-sync
 
 State lives at `~/.local/share/obsidian-rag-sync/state.json` and is auto-backed up before each real run as `state.bak.YYYYMMDD-HHMMSS.json`. The script enforces deletion ceilings — if a run wants to remove >50 files (or >5% of indexed corpus, whichever's larger), it aborts with exit code 3 unless `--allow-bulk-delete` is passed. That's the safeguard catching mass moves/renames; investigate the diff before overriding.
 
+A run that dies before it starts (no `OPEN_WEBUI_API_KEY`, Key Vault unreachable off VPN, embedding backend down) writes a `FAIL` report with a "Startup failure" section into `Creations/RAG-Sync-*.md`, so the newest report is never a stale `PASS`. Dry runs write none.
+
 The agent runs once daily at 03:15 (`StartCalendarInterval`).
 
 ---
