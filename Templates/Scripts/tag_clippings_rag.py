@@ -340,7 +340,8 @@ Respond with ONLY a JSON array of tag strings, e.g. ["AI/Agents", "Vendors/Micro
         usage_log.record("tag_clippings_rag", CLAUDE_MODEL, resp.usage)
     except Exception:
         pass
-    text = resp.content[0].text.strip()
+    # text blocks only: a thinking model (Haiku 5.5) returns a thinking block first
+    text = "".join(b.text for b in resp.content if hasattr(b, "text")).strip()
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
     m = re.search(r"\[.*?\]", text, re.DOTALL)

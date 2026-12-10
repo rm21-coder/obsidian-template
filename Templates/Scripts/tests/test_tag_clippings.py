@@ -349,3 +349,16 @@ def test_vendor_leaf_fallback_matches_at_a_word_start_only():
     assert tag_glosses.entity_supported("Vendors/Dell", "dell servers arrived")
     assert not tag_glosses.entity_supported("Vendors/Dell", "met with wendell")
     assert tag_glosses.entity_supported("Strategy", "anything at all")
+
+
+def test_a_thinking_block_before_the_text_does_not_break_tag_parsing(tagger):
+    """Haiku 5.5 returns a thinking block first; content[0].text raised
+    AttributeError and every note failed (2026-12-07)."""
+    think = types.SimpleNamespace(type="thinking", thinking="hmm")
+    text = types.SimpleNamespace(type="text", text='["AI/Strategy"]')
+    resp = types.SimpleNamespace(content=[think, text],
+                                 usage=types.SimpleNamespace())
+    client = types.SimpleNamespace(
+        messages=types.SimpleNamespace(create=lambda **kw: resp))
+    tags = tagger.get_tag_suggestions(client, "t", "d", "body", "AI/Strategy", [])
+    assert tags == ["AI/Strategy"]

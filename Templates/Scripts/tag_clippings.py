@@ -470,7 +470,8 @@ Body:
     except Exception:
         pass
 
-    text = response.content[0].text.strip()
+    # text blocks only: a thinking model (Haiku 5.5) returns a thinking block first
+    text = "".join(b.text for b in response.content if hasattr(b, "text")).strip()
     # Handle markdown code blocks if Claude wraps the response
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text)

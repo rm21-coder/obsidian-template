@@ -533,7 +533,8 @@ def adjudicate(client, title: str, folder: str, body: str) -> dict | None:
     except Exception:
         pass
 
-    text = response.content[0].text.strip()
+    # text blocks only: a thinking model (Haiku 5.5) returns a thinking block first
+    text = "".join(b.text for b in response.content if hasattr(b, "text")).strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
