@@ -113,3 +113,26 @@ def test_unknown_members_of_a_mostly_visible_group_do_not_block_it(idx) -> None:
 def test_attendee_address_case_does_not_matter(idx) -> None:
     gi = idx()
     assert gi.match("Catch-up", {"DI@corp.example", "Ed@Corp.Example"}) == "Pair"
+
+
+def test_a_group_of_three_or_fewer_never_matches_four_or_more_people(idx) -> None:
+    # "Pair" is Di and Ed; with the user that is three people. Both on a
+    # seven-person invite would score full coverage; by name or by overlap it
+    # is not the trio's meeting.
+    gi = idx()
+    two = {"di@corp.example", "ed@corp.example"}
+    assert gi.match("Pair", two | GUESTS) == "Pair"  # unguarded
+    assert gi.match("Pair", two | GUESTS, participants=7) is None
+    assert gi.match("Sync", two | GUESTS, participants=7) is None
+    # A four-person group (Exec Trio + the user) is not "small".
+    trio = {"ann@corp.example", "ben@corp.example", "cy@corp.example"}
+    assert gi.match("Exec Trio", trio | GUESTS, participants=8) == "Exec Trio"
+
+
+def test_the_user_counts_toward_the_group_size(idx) -> None:
+    # Pair (Di, Ed) plus the user is three; Di, Ed and two guests is four.
+    gi = idx()
+    two = {"di@corp.example", "ed@corp.example"}
+    assert gi.match("Catch-up", two, participants=3) == "Pair"
+    assert gi.match("Catch-up", two | {"guest0@outside.example"},
+                    participants=4) is None

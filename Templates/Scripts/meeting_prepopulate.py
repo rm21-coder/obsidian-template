@@ -440,7 +440,9 @@ def classify(m: dict, user_email: str, groups_idx: 'GroupsIndex',
         return 'Individual', None, n_others
 
     subject = m.get('subject') or ''
-    group_stem = groups_idx.match(subject, others_emails)
+    group_stem = groups_idx.match(subject, others_emails,
+                                  participants=n_others + 1,
+                                  user_email=user_email)
     if group_stem:
         return 'Group', group_stem, n_others
 
@@ -995,8 +997,31 @@ class GroupsIndex:
         return {self._people.email_to_stem.get(e.lower(), '\0' + e.lower())
                 for e in attendee_emails}
 
-    def match(self, subject: str, attendee_emails: set[str]) -> str | None:
+    def too_small(self, stem: str, participants: int,
+                  user_email: str = '') -> bool:
+        """True when the meeting has 4+ participants (the user included) and
+        the group is a small one of at most 3 people (its linked members plus
+        the user). A 3-person group never describes a meeting that size,
+        however the subject or the attendee overlap scored."""
+        if participants < 4:
+            return False
+        linked = set(self.stem_to_people.get(stem, ()))
+        if not linked:
+            return False  # roster unknown: nothing to compare against
+        me = self._people.email_to_stem.get((user_email or '').lower())
+        if me:
+            linked.add(me)
+        else:
+            linked.add('\0user')
+        return len(linked) <= 3
+
+    def match(self, subject: str, attendee_emails: set[str],
+              participants: int = 0, user_email: str = '') -> str | None:
         """Match a meeting to a Groups/ entry. Three-tier:
+
+        When `participants` (everyone on the meeting, user included) is
+        given, a group of 3 or fewer people is never matched to a meeting of
+        4 or more (see too_small).
 
         Tiers 1 and 2 run over group filenames *and* their `aliases:`, so
         an alias behaves as a first-class name for matching purposes.
@@ -1016,7 +1041,9 @@ class GroupsIndex:
         subject_tokens = set(norm_subj.split())
 
         # 1. Exact normalized match
-        if norm_subj in self.norm_to_stem:
+        if (norm_subj in self.norm_to_stem
+                and not self.too_small(self.norm_to_stem[norm_subj],
+                                       participants, user_email)):
             return self.norm_to_stem[norm_subj]
 
         # 2. All title-tokens contained in subject-tokens
@@ -1030,7 +1057,8 @@ class GroupsIndex:
                 only = next(iter(title_tokens))
                 if len(only) < 4:
                     continue
-            if title_tokens.issubset(subject_tokens):
+            if (title_tokens.issubset(subject_tokens)
+                    and not self.too_small(stem, participants, user_email)):
                 candidates.append((len(title_tokens), stem))
         if candidates:
             candidates.sort(reverse=True)  # prefer largest (most specific)
@@ -1042,6 +1070,8 @@ class GroupsIndex:
         best_score = 0.0
         for stem, members in self.stem_to_members.items():
             if not members:
+                continue
+            if self.too_small(stem, participants, user_email):
                 continue
             people = self.stem_to_resolvable.get(stem, set())
             linked = self.stem_to_people.get(stem, set())

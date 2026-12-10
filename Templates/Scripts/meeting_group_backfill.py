@@ -317,7 +317,7 @@ def build_proposals(notes, gi, mp, people_idx, rev):
         if not stem:
             emails = note_emails(n, mp, people_idx, rev)
             if len(emails) >= 2:
-                stem = gi.match('', emails)
+                stem = gi.match('', emails, participants=len(gi.attendee_people(emails)) + 1)
                 if stem:
                     # Counted as the matcher counts: people, not addresses.
                     people = gi.attendee_people(emails)

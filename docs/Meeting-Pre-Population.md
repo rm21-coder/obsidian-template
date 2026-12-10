@@ -213,8 +213,9 @@ every attendee email you want resolved to a rich People note.
   least 2 members present. Overlap is counted in people, not addresses, over
   the members with an email on file, and coverage is trusted only when at
   least 70% of the group's linked members have one; otherwise only Jaccard
-  can match. Resources, optional attendees, decliners, and `admin_emails` are
-  not counted.
+  can match. A group of three or fewer people (its linked members plus you)
+  never matches a meeting of four or more, by subject or by overlap.
+  Resources, optional attendees, decliners, and `admin_emails` are not counted.
 - **Optional attendees on group-mailbox invites.** The rule above has one
   exception, and it exists because ignoring optional attendees outright
   produces a specific wrong answer. When a departmental or shared mailbox
