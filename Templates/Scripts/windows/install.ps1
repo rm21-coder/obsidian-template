@@ -3,11 +3,11 @@
 .DESCRIPTION
   Windows counterpart to install.sh. Sets up the vault, venv, plugins, and
   registers the scheduled tasks, honouring the per-job Enabled flag in
-  schedules.psd1: 12 of the 16 jobs ship ENABLED and start running on their
-  triggers as soon as this finishes; the other 4 are registered DISABLED:
-  three because each needs a per-user resource this template can't assume
+  schedules.psd1: 12 of the 17 jobs ship ENABLED and start running on their
+  triggers as soon as this finishes; the other 5 are registered DISABLED:
+  four because each needs a per-user resource this template can't assume
   exists (a dedicated mailbox, an MCP calendar connector, the Microsoft 365
-  mail connector), and classify, whose first full pass is run by hand.
+  mail connector for email-tasks and agenda-watch), and classify, whose first full pass is run by hand.
   Idempotent -- safe to re-run.
 
   Run it (one command, from the repo root):
@@ -719,7 +719,7 @@ if ($SkipTasks) {
     Write-Host '.env first if you have not, or they will log errors until you do.'
     Write-Host 'Sanity-check one by hand:'
     Write-Host ("  {0} `"{1}`"" -f $venvPy, (Join-Path $scriptsDir 'tag_clippings.py'))
-    Write-Host 'The 4 disabled jobs (source-mail-pull, meeting-pull, email-tasks, classify) each'
+    Write-Host 'The 5 disabled jobs (source-mail-pull, meeting-pull, email-tasks, agenda-watch, classify) each'
     Write-Host 'need a per-user resource first; validate the script, then enable deliberately:'
     Write-Host "  Enable-ScheduledTask -TaskName source-mail-pull -TaskPath '\Obsidian\'"
 }

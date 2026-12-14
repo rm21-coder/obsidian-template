@@ -99,8 +99,8 @@ The Windows installer does **not** prompt for the gateway key. It prints a
 `secret_store.py set <KEY_NAME>` command at the end — run that once. The key
 goes into a DPAPI-encrypted file readable only by your Windows account.
 
-Windows also ships four scheduled jobs disabled on purpose: `meeting-pull`,
-`source-mail-pull` and `email-tasks`, because each needs something per-user
+Windows also ships five scheduled jobs disabled on purpose: `meeting-pull`,
+`source-mail-pull`, `email-tasks` and `agenda-watch`, because each needs something per-user
 first, and `classify`, because its first pass must be run by hand with
 Obsidian closed. Enable one deliberately after you have validated it:
 

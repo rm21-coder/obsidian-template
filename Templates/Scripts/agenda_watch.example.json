@@ -1,0 +1,12 @@
+{
+  "display_name": "Your Name",
+  "email": "you@example.edu",
+  "other_addresses": [],
+  "link_hosts": [],
+  "active_hours": [6, 18],
+  "weekdays_only": true,
+  "max_attendees": 15,
+  "max_lookback_hours": 24,
+  "model": "sonnet",
+  "mcp_prefix": "mcp__claude_ai_Microsoft_365"
+}

@@ -12,13 +12,14 @@
 # Enabled=$true/$false is each job's registered starting state. Jobs with no
 # unconfigured external dependency (mailbox, MCP calendar connector, ...) ship Enabled=$true -- they were validated end-to-end on a
 # clean Windows 11 install by running the script by hand
-# (.venv\Scripts\python.exe <script>) before flipping the flag. The four
+# (.venv\Scripts\python.exe <script>) before flipping the flag. The five
 # still shipping Enabled=$false each fail cleanly with a clear config error
 # rather than silently no-op, because they depend on a per-user resource this
 # template can't assume exists:
 #   meeting-pull        needs the Claude CLI + an MCP calendar connector
 #   source-mail-pull    needs a dedicated IMAP mailbox (see docs/Source-Mail-Transport.md)
 #   email-tasks         needs the Claude CLI + the Microsoft 365 connector
+#   agenda-watch        needs the Claude CLI + the Microsoft 365 connector
 #   classify            its first pass reads the whole vault: run it by hand,
 #                       with Obsidian closed, before enabling (docs/Data-Classification.md)
 # Set up the prerequisite, run the script by hand to confirm it works, then:
@@ -72,6 +73,12 @@
         # 06:45, ahead of morning-dashboard. A missed run loses nothing: each
         # run reads from the last successful one.
         @{ Name='email-tasks';          Script='email_tasks.py';        Args=@();            Trigger=@{ Type='Weekly'; At='06:45'; DaysOfWeek=@('Monday','Tuesday','Wednesday','Thursday','Friday') }; Enabled=$false }
+        # Agendas from meeting attendees' mail -> "## Agenda" in the meeting
+        # note (see docs/Agenda-Watch.md). Needs the CLI and
+        # .config\agenda_watch.json; validate with
+        # `python agenda_watch.py --dry-run` before enabling. Every 30 min;
+        # the script itself exits at once outside active_hours.
+        @{ Name='agenda-watch';         Script='agenda_watch.py';       Args=@();            Trigger=@{ Type='MinuteInterval'; Minutes=30 }; Enabled=$false }
         # Data-classification assistant (docs/Data-Classification.md). Proposes
         # tiers into classification_suggested; never writes classification
         # except restricted from a detector. Disabled at registration: the first

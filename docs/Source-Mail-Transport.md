@@ -213,7 +213,7 @@ python3 Templates/Scripts/source_mail_pull.py --once --dry-run
 
 macOS: `com.obsidian.source-mail-pull.plist` (300s interval).
 Windows: `source-mail-pull` in `schedules.psd1`, registered disabled, one of
-four disabled jobs (with `meeting-pull`, `email-tasks` and `classify`); the
+five disabled jobs (with `meeting-pull`, `email-tasks`, `agenda-watch` and `classify`); the
 rest ship enabled (`rag-sync` only where RAG is set up).
 
 ```powershell

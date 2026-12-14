@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Agenda Watch LaunchAgent - OPT-IN
+
+  Runs Templates/Scripts/agenda_watch.py every 30 minutes. The script itself
+  does nothing outside active_hours (default 06:00-18:00, weekdays) and starts
+  no session when no meeting note for today or the next working day has
+  attendees to watch. Otherwise a confined headless `claude -p` session reads
+  recent mail from those attendees through the Microsoft 365 MCP connector
+  (mail search and item read, nothing else) and returns any agendas as JSON;
+  the script, not the session, appends each as an "## Agenda" section to the
+  matching meeting note. It never replaces an agenda already in a note.
+
+  Requires (see docs/Agenda-Watch.md):
+    - the Claude Code CLI installed, authenticated, with the Microsoft 365
+      connector connected (`claude mcp list`)
+    - Templates/Scripts/.config/agenda_watch.json, written by installer
+      component 60-agenda-watch
+
+  Replace YOUR_USERNAME before installing (the installer does this for you).
+
+  Logs: ~/Library/Logs/agenda-watch.log (counts only, never mail content)
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.obsidian.agenda-watch</string>
+
+    <!-- 077: files this job writes (notes, state, logs) are readable by
+         this account only, not by other local accounts. -->
+    <key>Umask</key>
+    <integer>63</integer>
+
+    <!-- Stdlib-only, so the system interpreter is enough. -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>/Users/YOUR_USERNAME/Obsidian/Templates/Scripts/agenda_watch.py</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!-- Bytecode never written into, or read from, the synced vault:
+             a .pyc planted in Templates/Scripts/__pycache__ would
+             otherwise be loaded in place of the reviewed source. -->
+        <key>PYTHONDONTWRITEBYTECODE</key>
+        <string>1</string>
+        <key>PYTHONPYCACHEPREFIX</key>
+        <string>/Users/YOUR_USERNAME/Library/Caches/obsidian-template/pycache</string>
+    </dict>
+
+    <key>StartInterval</key>
+    <integer>1800</integer>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <!-- The session is bounded in agenda_watch.py (600 s,
+         AGENDA_WATCH_TIMEOUT); this is only launchd's SIGTERM-to-SIGKILL wait. -->
+    <key>ExitTimeOut</key>
+    <integer>600</integer>
+
+    <key>StandardOutPath</key>
+    <string>/Users/YOUR_USERNAME/Library/Logs/agenda-watch.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/YOUR_USERNAME/Library/Logs/agenda-watch.log</string>
+</dict>
+</plist>

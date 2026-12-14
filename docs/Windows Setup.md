@@ -55,13 +55,13 @@ then call scripts directly, e.g. `.\Templates\Scripts\windows\install.ps1`.)
 - Create a per-vault Python venv and install `requirements.lock`: every
   package at a locked release, each file checked against its SHA256, wheels
   only (see `requirements.lock` in the README)
-- Register all 16 scheduled jobs in Task Scheduler under `\Obsidian\` — 11
+- Register all 17 scheduled jobs in Task Scheduler under `\Obsidian\` — 11
   ship **enabled** by default, plus `rag-sync` where the local RAG layer is set
   up (validated end-to-end on a clean Windows 11
   install) and begin firing on their triggers as soon as the installer
-  finishes, the other 4 ship **disabled**: three need a per-user resource
+  finishes, the other 5 ship **disabled**: four need a per-user resource
   this template can't assume exists (a dedicated mailbox, an MCP calendar
-  connector, the Microsoft 365 mail connector), and the classifier's first
+  connector, the Microsoft 365 mail connector for two of them), and the classifier's first
   pass has to be run by hand — see
   [Scheduled jobs](#scheduled-jobs) below
 - Print a final status table of every registered task
@@ -387,14 +387,14 @@ registered a task for it by hand earlier, unregister that one.
 
 ## Scheduled jobs
 
-All 16 jobs are registered by `Register-Tasks.ps1` under the Task Scheduler
+All 17 jobs are registered by `Register-Tasks.ps1` under the Task Scheduler
 path `\Obsidian\`, from the manifest in `schedules.psd1`. 11 ship **enabled**
 by default (`rag-sync` too, where RAG is set up) — each was validated end-to-end on a clean Windows 11 install by
 running its script by hand before its task was enabled. Because they are
 enabled at registration time, they start firing as soon as `install.ps1`
 finishes, so fill in `.env` first or expect logged errors until you do. The
-other 4 ship
-**disabled**: `source-mail-pull`, `meeting-pull` and `email-tasks` each need a
+other 5 ship
+**disabled**: `source-mail-pull`, `meeting-pull`, `email-tasks` and `agenda-watch` each need a
 per-user resource this template can't assume exists (a dedicated mailbox, an
 MCP calendar connector, the mail connector), and `classify` needs its first
 full pass run by hand; set up the prerequisite, validate the script by hand,
@@ -412,6 +412,7 @@ then
 | `meeting-prepopulate` | `meeting_prepopulate.py` | every 30 min | enabled | Reads a schedule-handoff JSON from a local drop folder via a pluggable source (`drop` or `mcp`) — see [`HANDOFF-ARCHITECTURE.md`](HANDOFF-ARCHITECTURE.md). The producer is the `meeting-pull` task below; until it (or another producer) writes a handoff, the consumer runs cleanly and reports "no handoffs to process". |
 | `meeting-pull` | `meeting_pull.py` | weekdays 5:00 AM | **disabled** | Producer side of meeting pre-population: shells out to the Claude CLI over an MCP calendar connector. Exercised end-to-end on macOS only — needs the Claude CLI on `PATH` and a registered MCP calendar connector before it can even reach its own config; validate with `python meeting_pull.py --dry-run` first. |
 | `email-tasks` | `email_tasks.py` | weekdays 6:45 AM | **disabled** | Email requests waiting on you become `#task` lines in `Actions\Email Tasks.md`. Needs the Claude CLI with the Microsoft 365 connector and `.config\email_tasks.json`; validate with `python email_tasks.py --dry-run`, then one live run, before enabling. See [`Email-Tasks.md`](Email-Tasks.md). |
+| `agenda-watch` | `agenda_watch.py` | every 30 min | **disabled** | Agendas emailed by a meeting's attendees become an `## Agenda` section in that meeting note. Exits at once outside `active_hours`. Needs the Claude CLI with the Microsoft 365 connector and `.config\agenda_watch.json`; validate with `python agenda_watch.py --dry-run`, then one live run with `--force`, before enabling. See [`Agenda-Watch.md`](Agenda-Watch.md). |
 | `classify` | `classify_notes.py` | daily 5:00 AM | **disabled** | Data-classification assistant. Its first pass reads every note: run it once by hand with Obsidian closed, then enable. See [Classification on Windows](#classification-on-windows) and [`Data-Classification.md`](Data-Classification.md). |
 | `group-photos` | `run_group_photos.py` | daily 2:00 AM | enabled | Runs `insert_group_placeholders.py` then `refresh_groups.py` (beside it, each under `-I`) in sequence, mirroring the macOS `insert && refresh` pipeline. |
 | `rag-sync` | `obsidian-rag-sync.py` | daily 3:00 AM | when RAG is set up | Pushes the vault into Open WebUI's Knowledge collection. Enabled exactly when the optional local RAG layer is set up — `OBSIDIAN_COLLECTION_ID` filled in (`rag_status.py`) — and disabled otherwise, because without Open WebUI it fails every night. `install.ps1` and `update.ps1` re-check on each run, so filling in the collection ID and updating turns it on. |

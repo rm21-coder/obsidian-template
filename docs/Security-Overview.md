@@ -120,7 +120,7 @@ and `strip_ads` neutralizes it seconds to minutes afterwards (see
 | Plugin integrity check | Changed plugin code or manifest, a newly enabled plugin, a changed code-running setting, a hand-edited allowlist | Scheduled daily, and on change to the plugins folder (macOS) | [Security-Harness.md](Security-Harness.md) |
 | Workflow integrity monitor | Changed scripts, scheduler entries, venv, templates, job settings, Claude CLI config, secrets file and bytecode; bulk note deletion | Scheduled daily, and on change to scripts or LaunchAgents (macOS) | [Security-Harness.md](Security-Harness.md) |
 | Ingest guard | Outside text that would act as plugin code: in the shipped Tasks, Meta Bind, Metadata Menu and core Bases, and in Templater, Dataview and Excalidraw for a vault that installs them |  Every job that writes outside text into the vault | [Security-Harness.md](Security-Harness.md) |
-| Confined headless Claude sessions | A crafted invite or diff steering a model session to a shell, files or other connector tools | Every meeting pull and email-tasks run; every drift review | [Meeting-Handoff-MCP-Producer.md](Meeting-Handoff-MCP-Producer.md), [Email-Tasks.md](Email-Tasks.md), [Drift-Review.md](Drift-Review.md) |
+| Confined headless Claude sessions | A crafted invite or diff steering a model session to a shell, files or other connector tools | Every meeting pull, email-tasks and agenda-watch run; every drift review | [Meeting-Handoff-MCP-Producer.md](Meeting-Handoff-MCP-Producer.md), [Email-Tasks.md](Email-Tasks.md), [Agenda-Watch.md](Agenda-Watch.md), [Drift-Review.md](Drift-Review.md) |
 | Signed mail-drop transport | Forged, altered, retargeted or replayed capture drops; path traversal | Every mail pull (every 300 seconds on macOS) | [Source-Mail-Transport.md](Source-Mail-Transport.md) |
 | Platform keystore for secrets | API keys and app passwords sitting in a plaintext file | Install; every job that reads a secret | [Windows Setup.md](Windows%20Setup.md) |
 | Hash-locked dependencies, pinned models | A changed or tampered package or model file reaching the venv or a transcription backend | Install and update; every model load | [README.md](../README.md) |
@@ -184,7 +184,7 @@ LaunchAgent runs with umask 077 and keeps Python bytecode out of the vault
 `output_sanitizer.sanitize_report()` runs first wherever outside text could
 load or act when a note opens: the weekly and monthly reports, drift-review
 task lines, converted documents, the unmatched-meeting digest, YouTube
-summaries, podcast transcripts, email tasks, the tagger's promotion log, the
+summaries, podcast transcripts, email tasks, imported agendas, the tagger's promotion log, the
 RAG sync report, and the lines `vault_lint --fix-links` rewrites (which leaves
 a link in place rather than unlink it into a live tag). It inserts a
 zero-width space into every remote-image opener, HTML tag opener (including
@@ -252,6 +252,13 @@ schemes, markup and Tasks markers from the model's text and accepting only the
 message's own `https` Outlook link, rebuilt from the host it checked. The same
 residual applies, bounded to plain text in at most five task lines per
 message, each up to 200 characters of task text plus a 60-character subject.
+The optional **agenda watch** runs the same confinement and tools. Its writer
+takes the sender, subject and time from the mail tool's own results, not the
+model's reply, and refuses an agenda unless that sender is an attendee of the
+meeting note it names, and that note was one the job offered. It escapes every
+markdown character, keeps only `https` links to hosts the user listed, and
+appends to the note, never replacing an agenda already there. The residual is
+the same, bounded to escaped text in one meeting's note.
 
 Document conversion refuses an archive whose declared member sizes would
 inflate past a limit before MarkItDown opens it.
@@ -487,8 +494,9 @@ a push.
   `strip_ads`, is not neutralized, and the guard's other limits are listed
   under [Outside text](#outside-text).
 - **Model sessions are confined, not trusted.** The meeting pull's event-read
-  tool and the email tasks' item-read tool can be steered to another item the
-  connector exposes, and a crafted email can plant a plausible task. Model output
+  tool and the email tasks' and agenda watch's item-read tool can be steered to another item the
+  connector exposes, a crafted email can plant a plausible task, and an
+  attendee (or a spoofed attendee address) can plant agenda text. Model output
   written to notes (tags, rationales, summaries) is sanitised but can still be
   wrong.
 - **The RAG stack is pinned, but not watched.** Open WebUI runs from a pinned

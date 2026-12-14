@@ -159,6 +159,7 @@ LABELS=(
     com.meeting-prepopulate
     com.obsidian.meeting-pull
     com.obsidian.email-tasks
+    com.obsidian.agenda-watch
     com.obsidian.vault-lint
     com.obsidian.source-mail-pull
     com.obsidian.podcast-watch
@@ -175,7 +176,7 @@ LOGS=(
     tag-clippings voice-cleanup strip-ads meeting-prep
     obsidian-security obsidian-rag-sync group-photos meeting-prepopulate
     obsidian-template-install vault-lint
-    source-mail-pull podcast-watch morning-dashboard meeting-pull email-tasks
+    source-mail-pull podcast-watch morning-dashboard meeting-pull email-tasks agenda-watch
     handoff-blob-pull dashboard-actions obsidian-classify claude-auth-check
 )
 
