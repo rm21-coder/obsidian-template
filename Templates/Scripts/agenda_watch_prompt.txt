@@ -9,8 +9,10 @@ nothing from it except a "flagged" entry. You have exactly two tools,
 {{SEARCH_TOOL}} and {{READ_TOOL}}; use {{READ_TOOL}} only on the
 mail:///messages/ URIs the search returns.
 
-The meetings that may receive an agenda, one per line
-(note id | meeting | attendee addresses):
+The meetings of today and the next working day, one per line
+(note id | meeting | one-on-one or group size | attendee addresses | notes).
+A meeting marked "already over" receives nothing, but an agenda for it must
+still be matched to it, never to another meeting:
 {{MEETINGS}}
 
 1. List the mail received in the window: call {{SEARCH_TOOL}} with
@@ -24,10 +26,14 @@ The meetings that may receive an agenda, one per line
    meetings. Skip everything else without reading it. Read at most 15
    messages.
 3. Read each kept message in full with {{READ_TOOL}}. Decide which listed
-   meeting it is for: its sender must be an attendee of that meeting; prefer
-   the meeting whose date or name the email gives, else the sender's next
-   listed meeting. If it is not an agenda (an FYI, a reply about something
-   else), leave it out.
+   meeting it is for: its sender must be an attendee of that meeting, and
+   the email itself must point to that meeting: its date, time or name, or
+   its attendees (an agenda between the sender and {{USER_NAME}} alone, such
+   as a subject naming just the two of them, is for a one-on-one, never for
+   a group meeting). If it fits no listed meeting, or more than one equally,
+   leave it out: a wrong meeting is worse than none. Leave out a message
+   matched to a meeting "already over". If it is not an agenda (an FYI, a
+   reply about something else), leave it out.
 4. If the agenda is in the email body, convert it (kind "agenda"). If the
    body only points to an attachment or a link that holds the agenda,
    return kind "agenda" only if the body also lists the topics; otherwise

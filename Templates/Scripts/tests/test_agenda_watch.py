@@ -171,9 +171,22 @@ class TestCandidates:
         friday = dt.datetime(2026, 12, 11, 15, 0)
         assert "2026-12-14 0800" in A.candidates(vault, friday, set(), 15)
 
-    def test_a_meeting_over_an_hour_ago_is_not_watched(self, vault: Path) -> None:
+    def test_a_meeting_over_an_hour_ago_is_listed_as_over(self, vault: Path) -> None:
         _meeting(vault, "2026-12-14 0700", ["Builder, Bob"])
-        assert "2026-12-14 0700" not in A.candidates(vault, NOW, set(), 15)
+        cands = A.candidates(vault, NOW, set(), 15)
+        assert cands["2026-12-14 0700"]["closed"] is True
+        assert cands[NOTE_ID]["closed"] is False
+        assert "2026-12-14 0700" not in A.open_candidates(cands)
+        assert "2026-12-14 0700 | Builder, Bob | one-on-one | bob@example.edu | already over" \
+            in A.meetings_table(cands)
+
+    def test_table_gives_the_meeting_shape(self, vault: Path) -> None:
+        _person(vault, "Mallory, Eve", "eve@example.edu")
+        p = _meeting(vault, "2026-12-14 1600", ["Builder, Bob", "Mallory, Eve"])
+        p.write_text(p.read_text(encoding="utf-8").replace("type: Individual", "type: Group"),
+                     encoding="utf-8")
+        table = A.meetings_table(A.candidates(vault, NOW, set(), 15))
+        assert "2026-12-14 1600 | Builder, Bob, Mallory, Eve | group of 2 |" in table
 
     def test_large_meetings_and_quarantined_people_are_left_out(self, vault: Path) -> None:
         _meeting(vault, "2026-12-14 1100", ["P%d" % i for i in range(20)])
@@ -238,6 +251,27 @@ class TestWriting:
 # ---------------------------------------------------------------- what is trusted
 
 class TestTrust:
+    def test_an_agenda_for_a_meeting_already_over_is_not_written(self, vault: Path) -> None:
+        """2026-12-14: a 1:1 agenda arrived after the 1:1's start had passed
+        by an hour. Unlisted, the 1:1 lost the agenda to the sender's next
+        (group) meeting. Listed as over, the reply names it and nothing is
+        written anywhere."""
+        over = _meeting(vault, "2026-12-14 0800", ["Builder, Bob"])
+        group = _meeting(vault, "2026-12-14 1600", ["Builder, Bob", "Mallory, Eve"])
+        before = (over.read_text(encoding="utf-8"), group.read_text(encoding="utf-8"))
+        cands = A.candidates(vault, NOW, {"ada@example.edu"}, 15)
+        counts = aw.apply_reply(_stream({"agendas": [_agenda(note="2026-12-14 0800")]},
+                                        [_message()]),
+                                ALLOWED, cands, CONFIG, {"handled": {}}, NOW.date())
+        assert counts["agenda"] == 0 and counts["duplicate"] == 0
+        assert (over.read_text(encoding="utf-8"), group.read_text(encoding="utf-8")) == before
+
+    def test_prompt_forbids_falling_back_to_another_meeting(self) -> None:
+        text = (Path(aw.__file__).parent / "agenda_watch_prompt.txt").read_text(encoding="utf-8")
+        assert "next listed meeting" not in text
+        assert "never for\n   a group meeting" in text
+        assert '"already over"' in text
+
     def test_a_message_the_read_tool_never_returned_is_refused(self, vault: Path) -> None:
         counts, text, _ = _run(vault, {"agendas": [_agenda()]}, messages=[])
         assert counts["agenda"] == 0 and "## Agenda" not in text

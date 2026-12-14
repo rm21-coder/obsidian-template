@@ -314,7 +314,7 @@ def main(argv=None) -> int:
         log("from %s: %s" % (args.from_stream, counts))
         return 0
 
-    if not cands:
+    if not A.open_candidates(cands):
         log("no upcoming meeting to watch; no session started")
         return 0
     after, before = window(state, config, now)
@@ -326,7 +326,9 @@ def main(argv=None) -> int:
             "--output-format stream-json --verbose%s, prompt on stdin after %ds"
             % (allowed, len(denied.split()), " --model %s" % model if model else "",
                mp.CONNECTOR_WAIT_SEC))
-        log("window %s .. %s; %d meeting(s) watched" % (after, before, len(cands)))
+        log("window %s .. %s; %d meeting(s) watched, %d already over"
+            % (after, before, len(A.open_candidates(cands)),
+               len(cands) - len(A.open_candidates(cands))))
         print(prompt)
         return 0
 
@@ -339,7 +341,8 @@ def main(argv=None) -> int:
         return EXIT_NO_NETWORK
     claude = mp.find_claude(args.claude)
     command = mp.keep_awake(session_command(claude, allowed, denied, model))
-    log("starting (window %s .. %s, %d meeting(s) watched)" % (after, before, len(cands)))
+    log("starting (window %s .. %s, %d meeting(s) watched)"
+        % (after, before, len(A.open_candidates(cands))))
     workdir = tempfile.mkdtemp(prefix="agenda_watch_cwd_")
     try:
         done = mp.run_session(command, prompt, mp.CONNECTOR_WAIT_SEC, TIMEOUT_SEC, workdir)

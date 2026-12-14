@@ -27,9 +27,11 @@ and a part that writes. The part that reads outside content cannot write; the
 part that writes takes nothing from that content except escaped text.
 
 1. **Which meetings.** The script lists the meeting notes for today and the
-   next working day (Friday watches Monday), skipping meetings that ended
-   more than an hour ago, meetings with more than `max_attendees` people, and
-   attendees still in `People/_Unresolved`. Each note's attendees' addresses
+   next working day (Friday watches Monday), skipping meetings with more
+   than `max_attendees` people and attendees still in `People/_Unresolved`.
+   Today's meetings that started more than an hour ago stay on the list
+   marked "already over": nothing is written to them, but an agenda for one
+   is matched to it instead of to the sender's next meeting. Each note's attendees' addresses
    come from their People notes (`Email-Work`, `Email-Work-2`,
    `Email-Personal`); your own addresses are never counted as an attendee.
    With nothing to watch, no session starts.
@@ -41,13 +43,16 @@ part that writes takes nothing from that content except escaped text.
    searches the Inbox from the last successful run (minus ten minutes; at most
    `max_lookback_hours`), keeps messages from the listed attendees that look
    like an agenda, reads at most 15, and returns them as JSON: topics and
-   items, verbatim, with any links in a separate field.
+   items, verbatim, with any links in a separate field. The list tells it
+   which meetings are one-on-ones and how large each group is; it matches an
+   agenda only to a meeting the email itself points to (its date, time, name
+   or attendees), and leaves out one that fits no meeting, or several.
 3. **Check (the script).** Each agenda is refused unless:
    - the item-read tool actually returned that message in this session. The
      sender, subject, time and Outlook link are taken from the tool's own
      result, never from the model's reply, and JSON inside a message body does
      not count;
-   - the note it names is one the script offered;
+   - the note it names is one the script offered, and not already over;
    - that sender is an attendee of that meeting, and is not you;
    - the message has not been handled already (ids are kept 14 days).
 4. **Write (the script).** Every markdown character in the model's text is
@@ -127,7 +132,10 @@ The log (`~/Library/Logs/agenda-watch.log`) holds counts only, never mail.
   session has no tool that sends or writes.
 - **The flag depends on the model noticing.** The confinement and the checks,
   not the flag, are what stop an injected instruction.
-- **Text can be wrong.** The topics are the model's reading of the email.
-  Open the Outlook link when it matters.
+- **Text can be wrong, and so can the meeting.** The topics are the model's
+  reading of the email, and which meeting an agenda is for is the model's
+  judgement within the sender's own meetings: the checks confine it to a
+  meeting the sender attends, not to the right one. Open the Outlook link
+  when it matters.
 - **Cost.** Each run that has meetings to watch is one Claude session: up to
   24 a working day.

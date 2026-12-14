@@ -222,9 +222,13 @@ def watch_days(now: _dt.datetime) -> list:
 
 def candidates(vault: Path, now: _dt.datetime, own: set, max_attendees: int,
                people=None) -> dict:
-    """The meeting notes an agenda may be written to, keyed by note id
-    ("YYYY-MM-DD HHMM"): today's that have not ended more than an hour ago,
-    and the next working day's, with at most `max_attendees` people."""
+    """The meeting notes of today and the next working day with at most
+    `max_attendees` people, keyed by note id ("YYYY-MM-DD HHMM").
+
+    Today's meetings that started more than an hour ago are listed too, as
+    `closed`: never written to, but shown to the session so an agenda for a
+    meeting already over is matched to it rather than to the sender's next
+    meeting."""
     meetings = vault / "Meetings"
     if not meetings.is_dir():
         return {}
@@ -235,12 +239,12 @@ def candidates(vault: Path, now: _dt.datetime, own: set, max_attendees: int,
             note_id = path.stem
             if not NOTE_ID_RE.match(note_id):
                 continue
+            closed = False
             if day == now.date():
                 hhmm = note_id[-4:]
                 start = now.replace(hour=int(hhmm[:2]) % 24, minute=int(hhmm[2:]) % 60,
                                     second=0, microsecond=0)
-                if start < now - _dt.timedelta(hours=1):
-                    continue
+                closed = start < now - _dt.timedelta(hours=1)
             try:
                 text = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
@@ -257,13 +261,18 @@ def candidates(vault: Path, now: _dt.datetime, own: set, max_attendees: int,
             addrs -= own
             if not addrs:
                 continue
-            title = ""
+            title, kind = "", ""
             for line in fm.splitlines():
                 m = _FM_LINE_RE.match(line.strip())
                 if m and m.group(1) == "title":
                     title = m.group(2).strip().strip("'\"")
+                elif m and m.group(1) == "type":
+                    kind = m.group(2).strip().strip("'\"")
+            if kind not in ("Individual", "Group"):
+                kind = "Individual" if len(names) == 1 else "Group"
             out[note_id] = {
-                "path": path, "addresses": addrs,
+                "path": path, "addresses": addrs, "closed": closed,
+                "kind": kind, "size": len(names),
                 "title": plain(title, 80) or plain(", ".join(names[:3]), 80),
                 "has_agenda": bool(AGENDA_HEADING_RE.search(body)),
             }
@@ -275,10 +284,24 @@ def meetings_table(cands: dict) -> str:
     lines = []
     for note_id in sorted(cands):
         c = cands[note_id]
-        lines.append("%s | %s | %s%s" % (
-            note_id, c["title"] or "(untitled)", ", ".join(sorted(c["addresses"])),
-            " | already has an agenda" if c["has_agenda"] else ""))
+        if c.get("kind") == "Individual":
+            shape = "one-on-one"
+        else:
+            shape = "group of %d" % (c.get("size") or len(c["addresses"]))
+        notes = []
+        if c.get("closed"):
+            notes.append("already over")
+        elif c["has_agenda"]:
+            notes.append("already has an agenda")
+        lines.append("%s | %s | %s | %s%s" % (
+            note_id, c["title"] or "(untitled)", shape, ", ".join(sorted(c["addresses"])),
+            "".join(" | " + n for n in notes)))
     return "\n".join(lines)
+
+
+def open_candidates(cands: dict) -> dict:
+    """The candidates an agenda may still be written to."""
+    return {k: v for k, v in cands.items() if not v.get("closed")}
 
 
 # ---------------------------------------------------------------- the session
@@ -409,6 +432,8 @@ def validate(raw, facts: dict, cands: dict, handled: set, own: set) -> tuple:
             if fact is None or fact["sender_address"] in own:
                 continue
             if not isinstance(note_id, str) or note_id not in cands:
+                continue
+            if cands[note_id].get("closed"):
                 continue
             if fact["sender_address"] not in cands[note_id]["addresses"]:
                 continue
